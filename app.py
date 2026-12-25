@@ -106,6 +106,10 @@ def load_tournaments_summary():
 
 
 with st.sidebar:
+    logo_path = BASE_DIR / "t1_logo.png"
+if logo_path.exists():
+    st.image(str(logo_path), width=130)
+else:
     st.markdown("## 🔴 T1 ESPORTS")
     st.title("FAKER HUB")
     st.caption("Lee Sang-hyeok | The Unkillable Demon King")
