@@ -1,4 +1,5 @@
 from pathlib import Path
+import os
 import pandas as pd
 import streamlit as st
 
@@ -8,6 +9,34 @@ try:
     HAS_PLOTLY = True
 except ModuleNotFoundError:
     HAS_PLOTLY = False
+
+try:
+    from google import genai
+    HAS_GENAI = True
+except ModuleNotFoundError:
+    HAS_GENAI = False
+
+GEMINI_MODEL = "gemini-3.5-flash-lite"
+
+
+def get_secret(name):
+    """Lấy giá trị từ Streamlit Secrets hoặc biến môi trường."""
+    try:
+        return st.secrets[name]
+    except Exception:
+        return os.getenv(name, "")
+
+
+def get_api_key():
+    return get_secret("GOOGLE_API_KEY")
+
+
+def get_ai_client():
+    api_key = get_api_key()
+    if not api_key or not HAS_GENAI:
+        return None
+    return genai.Client(api_key=api_key)
+
 
 st.set_page_config(
     page_title="Faker | Quỷ Vương Bất Tử - Hồ Sơ Huyền Thoại",
@@ -46,15 +75,24 @@ st.markdown(
 BASE_DIR = Path(__file__).parent
 
 
-def get_main_image() -> Path | None:
-    for name in ["image.png", "faker.jpg", "faker_2023.jpg", "images/image.png", "images/faker.jpg"]:
+def get_logo_image() -> Path | None:
+    for name in ["t1_logo.png", "t1.png", "images/t1_logo.png", "images/t1.png"]:
         p = BASE_DIR / name
         if p.exists():
             return p
+    return None
+
+
+def get_main_image() -> Path | None:
+    excluded = {p.resolve() for p in [get_logo_image()] if p is not None}
+    for name in ["image.png", "faker.jpg", "faker.png", "faker_2023.jpg", "images/image.png", "images/faker.jpg"]:
+        p = BASE_DIR / name
+        if p.exists() and p.resolve() not in excluded:
+            return p
     for ext in ("*.png", "*.jpg", "*.jpeg", "*.webp"):
-        files = sorted(BASE_DIR.glob(ext))
-        if files:
-            return files[0]
+        for p in sorted(BASE_DIR.glob(ext)):
+            if p.resolve() not in excluded:
+                return p
     return None
 
 
@@ -63,7 +101,34 @@ def show_faker_image(caption: str = "Faker — Biểu tượng LMHT"):
     if img_path is not None:
         st.image(str(img_path), caption=caption, use_container_width=True)
     else:
-        st.info("Chưa tìm thấy file ảnh trong thư mục gốc của repo.")
+        st.info("Chưa tìm thấy file ảnh Faker trong thư mục gốc của repo.")
+
+
+def ask_gemini(prompt: str, history: list[dict]) -> str:
+    if not HAS_GENAI:
+        return "Thiếu thư viện `google-genai`. Hãy kiểm tra `requirements.txt` và Reboot app."
+
+    client = get_ai_client()
+    if client is None:
+        return "Chưa cấu hình `GOOGLE_API_KEY` trong Streamlit Secrets hoặc biến môi trường."
+
+    system_instruction = (
+        "Bạn là trợ lý am hiểu về tuyển thủ Liên Minh Huyền Thoại Faker (Lee Sang-hyeok) và đội T1. "
+        "Trả lời ngắn gọn, chính xác bằng tiếng Việt. Thành tích chính: 5 lần vô địch CKTG (2013, 2015, 2016, 2023, 2024), "
+        "10 lần vô địch LCK/OGN, 2 lần MSI (2016, 2017), 1 HCV Asian Games 2022, EWC 2024, Hall of Legends #1 (2024)."
+    )
+    contents = []
+    for msg in history[-8:]:
+        role = "user" if msg["role"] == "user" else "model"
+        contents.append({"role": role, "parts": [{"text": msg["content"]}]})
+    contents.append({"role": "user", "parts": [{"text": prompt}]})
+
+    response = client.models.generate_content(
+        model=GEMINI_MODEL,
+        contents=contents,
+        config={"system_instruction": system_instruction, "temperature": 0.6},
+    )
+    return response.text or "Không nhận được phản hồi từ Gemini."
 
 
 def load_championships_data():
@@ -106,11 +171,11 @@ def load_tournaments_summary():
 
 
 with st.sidebar:
-    logo_path = BASE_DIR / "t1_logo.png"
-if logo_path.exists():
-    st.image(str(logo_path), width=130)
-else:
-    st.markdown("## 🔴 T1 ESPORTS")
+    logo_path = get_logo_image()
+    if logo_path is not None:
+        st.image(str(logo_path), width=130)
+    else:
+        st.markdown("## 🔴 T1 ESPORTS")
     st.title("FAKER HUB")
     st.caption("Lee Sang-hyeok | The Unkillable Demon King")
     if not HAS_PLOTLY:
@@ -125,6 +190,7 @@ else:
             "⏳ Cột mốc & Dòng thời gian",
             "📊 Thống kê Tham dự giải",
             "🎬 Thư viện Highlights & Liên kết",
+            "🤖 Chatbot Faker (Gemini)",
         ],
     )
 
@@ -248,3 +314,31 @@ elif menu == "🎬 Thư viện Highlights & Liên kết":
                 f'<div class="highlight-card"><span>{tag}</span><h3>{title}</h3><a class="custom-link" href="{link}" target="_blank">▶ Xem Video trên YouTube →</a></div>',
                 unsafe_allow_html=True,
             )
+
+elif menu == "🤖 Chatbot Faker (Gemini)":
+    st.title("🤖 Chatbot Hỏi Đáp Về Faker & T1")
+    st.caption(f"Model: `{GEMINI_MODEL}` • Đọc key từ Streamlit Secrets `GOOGLE_API_KEY`")
+
+    if "chat_messages" not in st.session_state:
+        st.session_state.chat_messages = [
+            {"role": "assistant", "content": "Xin chào! Bạn muốn hỏi gì về hành trình 5 CKTG, 10 LCK hay các pha xử lý của Faker?"}
+        ]
+
+    for msg in st.session_state.chat_messages:
+        with st.chat_message(msg["role"]):
+            st.markdown(msg["content"])
+
+    user_prompt = st.chat_input("Nhập câu hỏi về Faker hoặc T1...")
+    if user_prompt:
+        st.session_state.chat_messages.append({"role": "user", "content": user_prompt})
+        with st.chat_message("user"):
+            st.markdown(user_prompt)
+
+        with st.chat_message("assistant"):
+            with st.spinner("Đang suy nghĩ..."):
+                try:
+                    reply = ask_gemini(user_prompt, st.session_state.chat_messages[:-1])
+                except Exception as exc:
+                    reply = f"Lỗi gọi Gemini API: {exc}"
+            st.markdown(reply)
+        st.session_state.chat_messages.append({"role": "assistant", "content": reply})
