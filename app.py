@@ -46,41 +46,24 @@ st.markdown(
 BASE_DIR = Path(__file__).parent
 
 
-def svg_placeholder(title: str, subtitle: str = "T1 | FAKER ARCHIVE", accent: str = "#e2012d") -> str:
-    return (
-        "data:image/svg+xml;utf8,"
-        f"<svg xmlns='http://www.w3.org/2000/svg' width='960' height='540' viewBox='0 0 960 540'>"
-        f"<defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'>"
-        f"<stop offset='0%25' stop-color='%23111318'/><stop offset='100%25' stop-color='%2325070d'/></linearGradient></defs>"
-        f"<rect width='960' height='540' fill='url(%23g)'/>"
-        f"<rect x='24' y='24' width='912' height='492' rx='18' fill='none' stroke='{accent}' stroke-opacity='0.6' stroke-width='3'/>"
-        f"<text x='64' y='110' fill='%23ffd700' font-family='Arial,sans-serif' font-size='26' font-weight='bold' letter-spacing='3'>{subtitle}</text>"
-        f"<text x='64' y='285' fill='%23ffffff' font-family='Arial,sans-serif' font-size='64' font-weight='bold'>{title}</text>"
-        f"<text x='64' y='355' fill='%23d1d5db' font-family='Arial,sans-serif' font-size='28'>5x Worlds • 10x LCK • 2x MSI • Hall of Legends</text>"
-        f"</svg>"
-    )
+def get_main_image() -> Path | None:
+    for name in ["image.png", "faker.jpg", "faker_2023.jpg", "images/image.png", "images/faker.jpg"]:
+        p = BASE_DIR / name
+        if p.exists():
+            return p
+    for ext in ("*.png", "*.jpg", "*.jpeg", "*.webp"):
+        files = sorted(BASE_DIR.glob(ext))
+        if files:
+            return files[0]
+    return None
 
 
-def render_image(local_rel: str, fallback_url: str, title: str, caption: str = "", width: int | None = None):
-    local_path = BASE_DIR / local_rel
-    if local_path.exists():
-        if width:
-            st.image(str(local_path), caption=caption, width=width)
-        else:
-            st.image(str(local_path), caption=caption, use_container_width=True)
-        return
-
-    placeholder = svg_placeholder(title)
-    html_img = (
-        f"<img src='{fallback_url}' "
-        f"onerror=\"this.onerror=null;this.src='{placeholder}';\" "
-        f"style='width:{width}px;max-width:100%;border-radius:10px;display:block;' alt='{title}'/>"
-        if width
-        else f"<img src='{fallback_url}' onerror=\"this.onerror=null;this.src='{placeholder}';\" style='width:100%;border-radius:10px;display:block;' alt='{title}'/>"
-    )
-    st.markdown(html_img, unsafe_allow_html=True)
-    if caption:
-        st.caption(caption)
+def show_faker_image(caption: str = "Faker — Biểu tượng LMHT"):
+    img_path = get_main_image()
+    if img_path is not None:
+        st.image(str(img_path), caption=caption, use_container_width=True)
+    else:
+        st.info("Chưa tìm thấy file ảnh trong thư mục gốc của repo.")
 
 
 def load_championships_data():
@@ -123,16 +106,11 @@ def load_tournaments_summary():
 
 
 with st.sidebar:
-    render_image(
-        "images/t1_logo.png",
-        "https://upload.wikimedia.org/wikipedia/en/thumb/f/f9/T1_logo.svg/1200px-T1_logo.svg.png",
-        "T1 ESPORTS",
-        width=130,
-    )
+    st.markdown("## 🔴 T1 ESPORTS")
     st.title("FAKER HUB")
     st.caption("Lee Sang-hyeok | The Unkillable Demon King")
     if not HAS_PLOTLY:
-        st.warning("Đang dùng biểu đồ mặc định (kiểm tra requirements.txt & reboot).")
+        st.caption("Đang dùng biểu đồ mặc định của Streamlit.")
     st.divider()
 
     menu = st.radio(
@@ -158,12 +136,7 @@ with st.sidebar:
 if menu == "🏠 Tổng quan & Hồ sơ":
     col_img, col_info = st.columns([1, 2], gap="large")
     with col_img:
-        render_image(
-            "images/faker_2023.jpg",
-            "https://img.youtube.com/vi/1a0X8l9X6kM/maxresdefault.jpg",
-            "LEE SANG-HYEOK",
-            caption="Faker — Biểu tượng LMHT",
-        )
+        show_faker_image("Faker — Biểu tượng LMHT")
     with col_info:
         st.markdown("<h1>LEE <span class='t1-red'>'FAKER'</span> SANG-HYEOK</h1>", unsafe_allow_html=True)
         st.markdown("#### *'Con đường này dẫn đến nơi đâu? Tất cả các con đường đều dẫn đến tôi.'*")
@@ -208,66 +181,4 @@ elif menu == "🏆 Lịch sử Vô địch & Đối thủ":
         st.dataframe(df_lck, use_container_width=True, hide_index=True)
         opp = df_lck["Đối thủ"].value_counts().reset_index()
         opp.columns = ["Đối thủ", "Số lần thua Faker ở CK LCK"]
-        if HAS_PLOTLY:
-            fig = px.bar(opp, x="Đối thủ", y="Số lần thua Faker ở CK LCK", color="Số lần thua Faker ở CK LCK", color_continuous_scale="Reds")
-            fig.update_layout(plot_bgcolor="rgba(0,0,0,0)", paper_bgcolor="rgba(0,0,0,0)")
-            st.plotly_chart(fig, use_container_width=True)
-        else:
-            st.bar_chart(opp.set_index("Đối thủ"))
-
-elif menu == "⏳ Cột mốc & Dòng thời gian":
-    st.title("⏳ Dòng Thời Gian Sự Nghiệp Huyền Thoại")
-    milestones = [
-        ("2013", "Khởi đầu & Đỉnh cao đầu tiên", "Ra mắt LCK, vô địch OGN Summer và CKTG 2013."),
-        ("2014", "Mùa giải bất bại & Nốt trầm", "Vô địch OGN Winter (15-0), lỡ hẹn CKTG 2014."),
-        ("2015 - 2016", "Triều đại SKT T1", "2 lần vô địch CKTG liên tiếp và MSI 2016."),
-        ("2017", "Nước mắt tại Bắc Kinh", "Vô địch MSI 2017, á quân CKTG 2017."),
-        ("2019 - 2020", "Tái thiết & Kỷ nguyên T1", "Đổi tên T1, thêm các chức vô địch LCK."),
-        ("2022", "Đội hình ZOFGK", "Bất bại LCK Mùa Xuân, á quân CKTG 2022."),
-        ("2023", "Sự trở lại của Quỷ Vương", "HCV Asian Games 2022 và CKTG 2023 tại Seoul."),
-        ("2024", "Hall of Legends & Ngôi sao thứ 5", "Vinh danh Hall of Legends, vô địch EWC và CKTG 2024."),
-    ]
-    for year, title, desc in milestones:
-        st.markdown(
-            f'<div class="highlight-card"><h3><span class="t1-red">[{year}]</span> — {title}</h3><p>{desc}</p></div>',
-            unsafe_allow_html=True,
-        )
-
-elif menu == "📊 Thống kê Tham dự giải":
-    st.title("📊 Phân Tích Tỷ Lệ Tham Dự & Vô Địch")
-    df_summary = load_tournaments_summary()
-    col_chart, col_data = st.columns([2, 1])
-
-    with col_chart:
-        if HAS_PLOTLY:
-            fig = go.Figure(data=[
-                go.Bar(name="Số lần tham dự", x=df_summary["Giải đấu"], y=df_summary["Số lần tham dự"], marker_color="#4b5563"),
-                go.Bar(name="Số lần vô địch", x=df_summary["Giải đấu"], y=df_summary["Số lần vô địch"], marker_color="#e2012d"),
-                go.Bar(name="Số lần Á quân", x=df_summary["Giải đấu"], y=df_summary["Số lần Á quân"], marker_color="#ffd700"),
-            ])
-            fig.update_layout(barmode="group", plot_bgcolor="rgba(0,0,0,0)", paper_bgcolor="rgba(0,0,0,0)", font=dict(color="white"))
-            st.plotly_chart(fig, use_container_width=True)
-        else:
-            st.bar_chart(df_summary.set_index("Giải đấu"))
-
-    with col_data:
-        df_summary["Tỷ lệ VĐ (%)"] = (df_summary["Số lần vô địch"] / df_summary["Số lần tham dự"] * 100).round(1)
-        st.dataframe(df_summary, hide_index=True, use_container_width=True)
-
-elif menu == "🎬 Thư viện Highlights & Liên kết":
-    st.title("🎬 Những Khoảnh Khắc Huyền Thoại (Highlights)")
-    highlights = [
-        ("Faker's Zed vs Ryu (OGN Summer 2013)", "Kinh điển nhất", "https://www.youtube.com/watch?v=ZPCFOCGux3M", "https://img.youtube.com/vi/ZPCFOCGux3M/hqdefault.jpg", "ZED VS RYU"),
-        ("Faker's Azir vs Ruler (CKTG 2023)", "Pha cứu thua thế kỷ", "https://www.youtube.com/watch?v=1a0X8l9X6kM", "https://img.youtube.com/vi/1a0X8l9X6kM/hqdefault.jpg", "AZIR 2023"),
-        ("Faker's Sylas & Galio (CKTG 2024 vs BLG)", "FMVP 2024", "https://www.youtube.com/results?search_query=Faker+vs+BLG+Game+4+5+Worlds+2024+highlights", "https://img.youtube.com/vi/1a0X8l9X6kM/hqdefault.jpg", "WORLDS 2024"),
-        ("Hall of Legends - Faker", "Tài liệu chính thức", "https://www.youtube.com/results?search_query=Hall+of+Legends+Faker+documentary", "https://img.youtube.com/vi/ZPCFOCGux3M/hqdefault.jpg", "HALL OF LEGENDS"),
-    ]
-    for title, tag, link, img, short_title in highlights:
-        col_thumb, col_text = st.columns([1, 2], gap="medium")
-        with col_thumb:
-            render_image("images/highlight.jpg", img, short_title)
-        with col_text:
-            st.markdown(
-                f'<div class="highlight-card"><span>{tag}</span><h3>{title}</h3><a class="custom-link" href="{link}" target="_blank">▶ Xem Video trên YouTube →</a></div>',
-                unsafe_allow_html=True,
-            )
+        if HAS_
