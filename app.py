@@ -254,4 +254,4 @@ if menu == "🏠 Tổng quan & Hồ sơ":
     st.markdown("**Quốc tịch:** Hàn Quốc 🇰🇷")
   with profile_cols[1]:
     st.markdown("**Đội tuyển:** T1 (2013 - nay)")
-    st.markdown("**Vị trí:**
+    st.markdown("**Vị trí:** Đường giữa (Mid Laner)")
